@@ -10,7 +10,7 @@
 #        路由器/流量/终端在容器内循环更新; arp 快照仍靠宿主(容器无宿主网卡)。
 #
 # AdGuard Home(DNS 记录「谁访问了什么域名」)已迁出容器 → Mac 宿主 launchd 服务
-#   (com.erishen.adguardhome, 见 ~/Library/LaunchAgents/ + ~/Applications/AdGuardHome/)。
+#   (com.<user>.adguardhome, 见 ~/Library/LaunchAgents/ + ~/Applications/AdGuardHome/)。
 #   原因: 容器发布端口会把所有入站 DNS NAT 成同一个网关 IP, AdGuard 看不到真实
 #   设备, 看板「域名访问」永远只显示 1 客户端; 宿主直绑 53 保留真实客户端 IP。
 #   起停: make adguard-up / adguard-down; 控制台 http://127.0.0.1:10095 (ADGUARD_PORT)。

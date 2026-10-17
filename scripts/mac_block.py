@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mac_block.py — 路由器 MAC 黑名单管理(拉黑 / 解除 / 名单)。
 
-数据面: 华为 WS5102 的 ntwk/wlanfilterenhance(每 SSID 一条, 含 MAC 准入开关 + 黑名单)。
+数据面: 家用路由器(HiLink) 的 ntwk/wlanfilterenhance(每 SSID 一条, 含 MAC 准入开关 + 黑名单)。
 本地留底: .data/blocklist.json —— 路由器重启会丢配置, 这份是"我们拉过谁"的账本,
 也是 UI 拉黑标记 / 恢复出厂后的重建依据。
 

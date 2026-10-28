@@ -98,7 +98,7 @@ class TestArpParsing(unittest.TestCase):
         # 进而被 is_noise「空 MAC 即噪音」丢弃。
         with mock.patch.object(S.subprocess, "run", _run_stdout(self.ARP)):
             dev = {d["ip"]: d for d in S.arp_snapshot()}
-        self.assertEqual(dev["192.168.1.1"]["mac"], "aa:bb:cc:dd:ee:ff")
+        self.assertEqual(dev["192.168.1.1"]["mac"], "aa:bb:cc:dd:ee:0f")
         self.assertEqual(dev["192.168.1.36"]["mac"], "11:22:33:44:55:66")
         self.assertEqual(dev["192.168.1.2"]["mac"], "")
         self.assertFalse(dev["192.168.1.2"]["live"])

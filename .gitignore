@@ -76,7 +76,7 @@ tsc_check_tmp.json
 # ---- 运行时同步进来的技能 ----
 # peer-up 时 agent-httpd 的 router 同步会把技能写进 skills/router/。
 # 那是运行时产物, 不是本仓库的源码 —— 与 lume-scanner 里同款目录的处理一致。
-/skills/router/
+/skills/
 
 # ---- 已废弃的脚本 ----
 # peer_apps_up.sh 让"看板去起别的应用的节点", 那是错的(版本/配置会漂移)。

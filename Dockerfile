@@ -136,17 +136,16 @@ COPY src/ ./src/
 COPY scripts/router_fetch.lume ./scripts/
 COPY scripts/router_fetch.run.lume ./scripts/
 COPY www/ ./www/
-# lume-core/lib: peer / identity 等共享模块。lan.lume 与 peer_node.lume 都 import
-# "../lume-core/lib/peer.lume", 从 /app 看就是 /lume-core/lib/peer.lume —— 所以
-# 必须在镜像里放在**根目录**下, 且与宿主布局同名, 否则 import 解析失败。
-# (构建上下文里由 make docker-build 先把 ../lume-core/lib 同步到 .runtime/, 见
-#  下方 build 前的说明; 直接 COPY ../ 是不允许的。)
+# lume-core/lib: peer / identity 等共享模块。根 .lume import "vendor/lume-core/lib/..."、
+# src/*.lume import "../vendor/lume-core/lib/...", 都从 /app 解析到 /app/vendor/lume-core/lib
+# —— 与本地 vendored 路径一致, 容器和本地不再分叉。(不再从宿主 ../lume-core/lib 同步。)
 # ── lume-core/lib: 按版本从 release 取 ─────────────────────────────────
 # 这 10 个 .lume 模块是源码(运行时 import 读盘), 不编进二进制。
 # 以前从宿主 ../lume-core/lib 复制进 .runtime/, 那份副本没有版本标记,
 # 会静默停在旧版 —— 症状是 "module 'peer' has no export '...'" 这种
 # 指向调用点、指不到旧文件的报错。改为 pin 版本从发布包取(v0.12.2 起带 lib/)。
 ARG LUME_CORE_VERSION=v0.12.1
+# (容器内二进制是上面 LUME_VERSION 的 lume 静态包; lib 与其同代即可, 路径随 import 挪到 /app/vendor/lume-core)
 ARG LUME_CORE_REPO=erishen/lume-core
 RUN set -eux; \
     case "${TARGETARCH:-arm64}" in \
@@ -160,9 +159,9 @@ RUN set -eux; \
     curl -fsSL --retry 3 -o /tmp/core.sha256 "${base}/${asset}.sha256"; \
     (cd /tmp && sed "s|${asset}.tar.gz|core.tar.gz|" core.sha256 | sha256sum -c -); \
     mkdir -p /tmp/core && tar -xzf /tmp/core.tar.gz -C /tmp/core; \
-    mkdir -p /lume-core; \
-    cp -r "/tmp/core/${asset}/lib" /lume-core/lib; \
-    test -f /lume-core/lib/peer.lume; \
+    mkdir -p /app/vendor/lume-core; \
+    cp -r "/tmp/core/${asset}/lib" /app/vendor/lume-core/lib; \
+    test -f /app/vendor/lume-core/lib/peer.lume; \
     rm -rf /tmp/core /tmp/core.tar.gz /tmp/core.sha256
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

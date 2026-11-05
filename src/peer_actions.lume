@@ -1,4 +1,4 @@
-import "../../lume-core/lib/peer.lume" as peer;
+import "../vendor/lume-core/lib/peer.lume" as peer;
 import "devices.lume" as lantbl;
 import "audit.lume" as audit;
 import "peer/agent.lume" as agent;

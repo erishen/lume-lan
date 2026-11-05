@@ -1,6 +1,6 @@
 // lume 的 import 不跨模块共享: 本文件用到的每一个模块都要自己声明,
 // 不能依赖 lan.lume 里 import 过的 approvals / lantbl / peer。
-import "../../lume-core/lib/peer.lume" as peer;
+import "../vendor/lume-core/lib/peer.lume" as peer;
 import "devices.lume" as lantbl;
 import "approvals.lume" as approvals;
 import "audit.lume" as audit;

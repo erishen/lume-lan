@@ -10,13 +10,154 @@
 //   POST /peer/ask      接收对端提问(body 参与签名)
 //
 // 说明: lume 的 route handler **读不到请求头**, 所以认证参数走 query
-// (node/ts/nonce/sig), 详见 ../lume-core/lib/peer.lume 文件头。
-// peer 模块已下沉到 lume-core(../lume-core/lib/peer.lume)
-import "../lume-core/lib/peer.lume" as peer;
+// (node/ts/nonce/sig), 详见 vendor/lume-core/lib/peer.lume 文件头。
+// peer 模块已下沉到 lume-core(vendor/lume-core/lib/peer.lume)
+import "vendor/lume-core/lib/peer.lume" as peer;
 import "src/peer/agent.lume" as agent;
 import "src/a2a.lume" as a2a;
 import "src/a2a_tasks.lume" as tasks;
 import "src/peer_tool_policy.lume" as policy;
+
+// ── lan.* 静态只读能力(读 .data 快照, 不依赖本机 agent-httpd) ─────────
+// 这些是 lume-lan 自己的看家数据(宿主 make scan / router-fetch / dns-fetch
+// 产出), 与 agent 的 MCP 工具池正交: agent 没起时它们照样可用。
+// 快照缺失/半写 → 回 "snapshot 不可读" 说明, 不回 500(与 lan.lume 的
+// /api/devices 缺文件降级同口径)。
+func lan_read(path: string) {
+  let raw = read_file(".data/" + path);
+  if (raw == null) {
+    return { ok: false, error: "snapshot 不可读(.data/" + path + " 缺失或未采集)" };
+  }
+  let p = try(() => json(raw));
+  if (p.err != null) {
+    return { ok: false, error: "snapshot 不是合法 JSON(.data/" + path + " 可能半写)" };
+  }
+  return { ok: true, data: p.ok };
+};
+
+// 摘要纪律: A2A 结果进 agent 的 LLM 上下文, 200KB 快照会瞬间烧爆 token。
+// 所以每个能力都只回"摘要"(截断大数组), 绝不全量回传 —— 调用方追问细节
+// 再开下一轮(与 tsm-hub 的 tsm.* 只出统计不出的清单同口径)。
+
+// 局域网设备快照(小, 全给): 在线设备 + 网段/网关/扫描时间。
+func lan_devices() {
+  let r = lan_read("devices.json");
+  if (!get(r, "ok", false)) {
+    return { ok: false, error: get(r, "error", "snapshot 不可读") };
+  }
+  let d = get(r, "data", {});
+  return {
+    ok: true, error: "",
+    gateway: get(d, "gateway", null),
+    host_ip: get(d, "host_ip", null),
+    subnet: get(d, "subnet", null),
+    reachable: get(d, "reachable", false),
+    scanned_at: get(d, "scanned_at", null),
+    stale: get(d, "stale", false),
+    device_count: len(get(d, "devices", [])),
+    devices: get(d, "devices", []),
+  };
+};
+
+// 路由器流量: 只回 ip_count + hist5h(每 IP 的 5h rx/tx 汇总, ~1.4KB),
+// 丢弃 series(逐点时间序列, 200KB 大头) —— agent 要"谁刷流量最多"看 hist5h 就够。
+func lan_traffic() {
+  let r = lan_read("router_traffic_payload.json");
+  if (!get(r, "ok", false)) {
+    return { ok: false, error: get(r, "error", "snapshot 不可读") };
+  }
+  let d = get(r, "data", {});
+  return {
+    ok: true, error: "",
+    available: get(d, "available", false),
+    ip_count: get(d, "ip_count", 0),
+    note: "hist5h = 每个 IP 近 5 小时 rx/tx 汇总(单位字节); 按 rx+tx 降序即流量排行",
+    hist5h: get(d, "hist5h", {}),
+  };
+};
+
+// DNS 域名访问: 只回 client/query 计数 + top_domains(已按次数排序, 取前 10),
+// 丢弃 clients 明细(50KB 大头)。
+func lan_dns() {
+  let r = lan_read("dns.json");
+  if (!get(r, "ok", false)) {
+    return { ok: false, error: get(r, "error", "snapshot 不可读") };
+  }
+  let d = get(r, "data", {});
+  let top = get(d, "top_domains", []);
+  let cut = top;
+  if (len(top) > 10) {
+    cut = [];
+    let i = 0;
+    while (i < 10) {
+      push(cut, get(top, i, {}));
+      i = i + 1;
+    }
+  }
+  return {
+    ok: true, error: "",
+    reachable: get(d, "reachable", false),
+    window_secs: get(d, "window_secs", 0),
+    query_count: get(d, "query_count", 0),
+    client_count: get(d, "client_count", 0),
+    top_domains: cut,
+  };
+};
+
+// A2A 集群探测: 只回在线/总数 + 每 peer 的 target/name/reachable/工具数,
+// 剥掉每个 peer 的完整 tools 数组(93KB 大头)。
+func lan_peers() {
+  let r = lan_read("peers.json");
+  if (!get(r, "ok", false)) {
+    return { ok: false, error: get(r, "error", "snapshot 不可读") };
+  }
+  let d = get(r, "data", {});
+  let raw = get(d, "peers", []);
+  let out = [];
+  let i = 0;
+  while (i < len(raw)) {
+    let p = get(raw, i, {});
+    let tools = get(p, "tools", []);
+    let names = [];
+    let lim = len(tools);
+    if (lim > 5) { lim = 5; }
+    let k = 0;
+    while (k < lim) {
+      push(names, str(get(get(tools, k, {}), "name", "")));
+      k = k + 1;
+    }
+    push(out, {
+      target: get(p, "target", ""),
+      name: get(p, "name", ""),
+      reachable: get(p, "reachable", false),
+      tool_count: len(tools),
+      top_tools: names,
+    });
+    i = i + 1;
+  }
+  return {
+    ok: true, error: "",
+    up_count: get(d, "up_count", 0),
+    total_count: get(d, "total_count", 0),
+    stale: get(d, "stale", false),
+    peers: out,
+  };
+};
+
+// 静态能力清单(与 /peer/tools 合并发给对端; 与 agent 的 MCP 工具名不冲突,
+// lan.* 前缀是本节点专属命名空间)。
+func lan_static_tools() {
+  return [
+    { name: "lan.devices", desc: "局域网设备快照: 在线设备(ip/mac/接口) + 网段/网关/扫描时间",
+      "when_to_use": "问『局域网现在有哪些设备/谁在线』时用。", "peer_callable": true },
+    { name: "lan.traffic", desc: "路由器流量: 5 小时趋势序列 + 累计总量(按 IP 分)",
+      "when_to_use": "问『最近谁在刷流量/下载最多』时用。", "peer_callable": true },
+    { name: "lan.dns", desc: "DNS 域名访问记录(AdGuard 统计): 各设备访问的域名/次数",
+      "when_to_use": "问『哪些设备在访问什么域名』时用。", "peer_callable": true },
+    { name: "lan.peers", desc: "可互访的 lume peer 节点探测结果(在线数/延迟)",
+      "when_to_use": "问『A2A 集群里还有哪些节点活着』时用。", "peer_callable": true },
+  ];
+};
 
 let bind_addr = env("PEER_BIND");
 if (bind_addr == null) { bind_addr = "127.0.0.1"; }
@@ -97,14 +238,32 @@ get "/peer/tools", (req) => {
     });
     i = i + 1;
   }
+  // 追加本节点的 lan.* 静态只读能力(读 .data 快照, 不依赖 agent-httpd):
+  // 即使 agent 没起、MCP 工具池是空的, 这些也照常可用 —— 兑现 summary 里
+  // "查局域网设备/流量/DNS 用 lan.*" 的承诺(之前文案说有但清单里没有, 是空头支票)。
+  let st = lan_static_tools();
+  let j = 0;
+  while (j < len(st)) {
+    push(out, {
+      name: get(st, j, {})["name"],
+      "server": "lan",
+      desc: get(st, j, {})["desc"],
+      "when_to_use": get(st, j, {})["when_to_use"],
+      "peer_callable": true,
+      "peer_blocked_reason": "",
+    });
+    j = j + 1;
+  }
   return {
-    ok: get(t, "ok", false),
+    // ok = agent 可达 OR 静态能力可用(静态恒可用, 所以整体 ok 为 true; agent_status 让对端看清 MCP 池状态)
+    ok: true,
     node: peer.node_info()["name"],
     summary: "局域网设备看板 + 本机 agent 的工具集。查局域网设备/流量/DNS 时用 lan.*;" +
-             "查本机文件、记忆、投资体检时用 fs/memory/portfolio-check 等。",
+             "查本机文件、记忆、投资体检时用 fs/memory/portfolio-check 等(后者依赖 agent-httpd)。",
     tools: out,
     error: get(t, "error", ""),
     agent_status: get(t, "status", 0),
+    "static_tools": "lan.devices/lan.traffic/lan.dns/lan.peers 恒可用(读 .data 快照, 不经 agent)",
   };
 };
 
@@ -161,6 +320,34 @@ post "/peer/invoke", (req) => {
     return { ok: false, denied: true, node: peer.node_info()["name"],
              from: get(v, "node", ""), "tool": tool_name, error: why };
   }
+  // lan.* 静态只读能力: 直接读 .data 快照, 不经 agent-httpd。
+  // 必须放在 agent.invoke_tool 之前 —— 这些工具不在 agent 的 MCP 注册表里,
+  // 落到 agent 会回 "unknown tool"(正是之前 summary 承诺了却调不通的根因)。
+  // str_match 无匹配返回空列表, 必须用 len() 判(与 when_hint 同款写法)
+  if (len(str_match("^lan\\.", tool_name)) > 0) {
+    let sr = {
+      "lan.devices": lan_devices(),
+      "lan.traffic": lan_traffic(),
+      "lan.dns": lan_dns(),
+      "lan.peers": lan_peers(),
+    };
+    let hit = get(sr, tool_name, null);
+    if (hit == null) {
+      return { ok: false, node: peer.node_info()["name"], from: get(v, "node", ""),
+               "tool": tool_name, error: "未知 lan.* 能力 '" + tool_name + "'(支持: " +
+               "lan.devices/lan.traffic/lan.dns/lan.peers)" };
+    }
+    return {
+      ok: get(hit, "ok", false),
+      node: peer.node_info()["name"],
+      from: get(v, "node", ""),
+      "tool": tool_name,
+      result: (get(hit, "ok", false) ? hit : null),
+      "is_static": true,
+      error: get(hit, "error", ""),
+    };
+  }
+
   // arguments 原样透传(已是 JSON 对象时 stringify 回去, 保证是合法 JSON 文本)
   let args_val = get(parsed.ok, "arguments", null);
   let args_json = "{}";
@@ -246,6 +433,14 @@ get "/.well-known/agent-card.json", (req) => {
                     when_to_use: when_hint(nm) });
     }
     i = i + 1;
+  }
+  // 追加 lan.* 静态只读能力(读 .data 快照, 不经 agent), 与 /peer/tools 同源。
+  let st = lan_static_tools();
+  let j = 0;
+  while (j < len(st)) {
+    let d = get(st, j, {});
+    push(tools, { name: d["name"], desc: d["desc"], when_to_use: d["when_to_use"] });
+    j = j + 1;
   }
   return a2a.card(
     peer.node_info()["name"],

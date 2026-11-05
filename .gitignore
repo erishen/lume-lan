@@ -82,3 +82,11 @@ tsc_check_tmp.json
 # peer_apps_up.sh 让"看板去起别的应用的节点", 那是错的(版本/配置会漂移)。
 # 已由各应用自己的 make peer-up 取代, 脚本保留仅作说明且执行即 exit 1。
 /scripts/peer_apps_up.sh
+
+# vendor/lume-core/: 由 make vendor / make bootstrap 填充(见 scripts/vendor_lume.sh)。
+# 父 vendor/* 已排除, 需显式 ! 重新放行 vendor/lume-core 父目录(lib 是解释器按路径
+# import 的 .lume 源码, 必须随仓); 再单独把 bin/(二进制, 大、无 review)挡回去。
+!vendor/lume-core/
+!vendor/lume-core/.vendor-stamp
+vendor/lume/bin/
+!vendor/.vendor-stamp

@@ -7,8 +7,8 @@
 // 会依次验证: SSRF 闸门行为 / 健康探测 / 能力发现 / POST 提问 / 篡改签名被拒 /
 // 过期时间戳被拒。全部命中预期即 exit 0, 任一不符 exit 1 —— 可直接当部署后的
 // 验活命令, 也可塞进 CI 或 launchd。
-// peer 模块已下沉到 lume-core(../lume-core/lib/peer.lume)
-import "../lume-core/lib/peer.lume" as peer;
+// peer 模块已下沉到 lume-core(vendor/lume-core/lib/peer.lume)
+import "vendor/lume-core/lib/peer.lume" as peer;
 
 let peer_host = env("PEER_HOST");
 if (peer_host == null) { peer_host = "127.0.0.1:18092"; }

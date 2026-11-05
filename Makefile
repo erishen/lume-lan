@@ -26,11 +26,10 @@
 #   esbuild 走 PATH,兜底 ../lume/frontend/node_modules(过渡用)
 #   宿主扫描脚本用 /usr/bin/python3 + 系统 arp(无第三方依赖)
 
-# 优先用同仓库编译出来的 lume(../lume/bin/lume), 其次 ~/.local/bin。
-# 为什么: router_fetch.run.lume 依赖 http_* 返回 headers 才能维持会话,
-# 而 ~/.local/bin/lume 可能是没这个能力的旧版(实测 0.8.1)。用旧版不会
-# 报错, 只会"登录成功但拿不到终端"——症状完全指不到版本。
-LUME      ?= $(if $(wildcard ../lume/bin/lume),../lume/bin/lume,$(HOME)/.local/bin/lume)
+# 运行时二进制 + lume-core 库都来自仓内 vendor/lume-core/(make bootstrap 生成, 可复现、
+# 单独 clone 直接可跑), 不再依赖兄弟 checkout 的 ../lume。本地有 ../lume-core 时
+# vendor 脚本软链它; 没有则从 GitHub pinned release 拉。仍可用 LUME=../lume/bin/lume 覆盖。
+LUME      ?= vendor/lume/bin/lume
 PORT      ?= 8091
 # docker 容器在宿主的发布端口(>10000, 避开本地 make dev 的 8091); 容器内 Lume 仍绑 8091。
 DOCKER_PORT ?= 10091
@@ -50,6 +49,16 @@ PY        ?= /usr/bin/python3
 ESBUILD   := $(shell command -v esbuild 2>/dev/null || echo ../lume/frontend/node_modules/.bin/esbuild)
 
 default: dev
+
+# ── vendor: 让项目自带解释器 + lume-core 库, 不再依赖兄弟 checkout ──
+# 已在场且能 check 就跳过, 缺失/不匹配才重新拉。lib/ 入库、bin/ 不入库。
+vendor:
+	@bash scripts/vendor_lume.sh --check >/dev/null 2>&1 \
+		|| bash scripts/vendor_lume.sh
+
+# 强制刷新(本地 checkout 改了、或想钉到另一个 pinned release 时用):
+bootstrap:
+	@bash scripts/vendor_lume.sh
 
 # 数据自动刷新间隔(秒)，可用 REFRESH_SECS=30 make dev 覆盖。
 REFRESH_SECS ?= 60
@@ -189,7 +198,7 @@ unblock:
 	@[ -n "$(TARGET)" ] || { echo "用法: make unblock TARGET=IP或MAC"; exit 1; }
 	@$(PY) scripts/mac_block.py remove $(TARGET) $(EXTRA)
 
-check:
+check: vendor
 	@$(LUME) --check lan.lume
 
 # 单元测试(标准库 unittest, 无第三方依赖): ping 平台参数 / host IP 回退 / 流量历史身份键。
@@ -221,7 +230,12 @@ peer-serve: check-peer
 LUME_REPO_BIN ?= ../lume/bin/lume
 AGENT_HTTPD   ?= ../lume/agent-httpd/bin/agent-httpd
 AGENT_PORT    ?= 18099
-PEER_PORT_RUN ?= 18092
+# 默认端口取 .env 的 PEER_PORT(本机 18096, 避开 18092 上的历史残留进程);
+# 没写 .env 时回落 18092(原始默认)。可 make peer-up PEER_PORT_RUN=xxxx 覆盖。
+PEER_PORT_RUN ?= $(shell grep -E '^PEER_PORT=' .env 2>/dev/null | cut -d= -f2 | head -1)
+ifeq ($(strip $(PEER_PORT_RUN)),)
+PEER_PORT_RUN := 18092
+endif
 # 绑定地址。默认 127.0.0.1(单机安全基线: 只有本机能连)。
 #
 # 跨机时必须设 0.0.0.0 —— 但那个决定不该藏在 Makefile 里: 之前这里是硬编码

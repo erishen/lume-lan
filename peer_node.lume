@@ -416,7 +416,7 @@ get "/peer/agent", (req) => {
 };
 
 // ══════════════════════════════════════════════════════════════════
-// A2A 兼容接口(与 lume-blog 同一套规范, 见 lume-blog/peer_node.lume)
+// A2A 兼容接口(与其它 peer 节点同一套规范)
 // ══════════════════════════════════════════════════════════════════
 
 get "/.well-known/agent-card.json", (req) => {
@@ -514,7 +514,7 @@ post "/a2a", (req) => {
     let ctx = str(get(params, "contextId", ""));
     if (len(ctx) == 0) { ctx = peer.new_message_id(); }
 
-    // ---- 多轮续发(与 lume-blog 同一套) ----
+    // ---- 多轮续发(与其它节点同一套) ----
     let resume_id = str(get(params, "id", ""));
     if (len(resume_id) > 0) {
       let existing = tasks.load(resume_id);
@@ -572,7 +572,7 @@ post "/a2a", (req) => {
       [a2a.text_artifact(peer.new_message_id(), str(get(r, "answer", "")))]) };
   }
 
-  // ---- 长任务: 查状态 / 取消(与 lume-blog 同一套, 见其 peer_node.lume) ----
+  // ---- 长任务: 查状态 / 取消(与其它节点同一套) ----
   if (method == "tasks/get" or method == "GetTask") {
     let params = get(rpc, "params", {});
     let tid = str(get(params, "id", ""));

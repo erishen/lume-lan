@@ -45,7 +45,7 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 任务目录默认是本仓库的 .data/a2a-tasks; 但看板(lume-lan)也要能替**别的**
-# 节点跑 worker(比如本机同时起着 lume-blog, 它的任务在 ../lume-blog/.data)。
+# 节点跑 worker(比如本机同时起着另一个 peer 节点, 它的任务在对应应用的 .data 目录)。
 # 写死 ROOT 会让 worker 扫错目录、任务永远停在 submitted —— 而且不报错,
 # 从日志上只能看出"扫到了 0 个任务", 很难联想到是路径问题。
 TASK_DIR = (os.environ.get("A2A_TASK_DIR") or "").strip() \

@@ -123,7 +123,6 @@ make peer-down && make peer-up     # 重启才生效（读的是进程环境）
 | `lume-lan` | 18092 | 看板，浏览器直连，通常必须 `0.0.0.0` |
 | `lume-crm` | 18102 | 客户/商机统计（只读） |
 | `lume-scanner` | 18103 | A 股扫描结果（只读） |
-| `lume-blog` | 18321 | 文章/统计（只读） |
 
 ### `PEER_BIND` 从哪来
 
@@ -325,7 +324,7 @@ ed25519_verify(msg, sig_hex, pk_hex) // → bool（格式非法返回 false，�
 ## 实测踩到的坑
 
 **博客节点在数据库被写入时静默返回 0。** 实测中 `blog.stats` 连续返回
-`post_count: 0`，而同一时刻数据库明明有 102 篇。排查结论：对端 `lume-blog`
+`post_count: 0`，而同一时刻数据库明明有 102 篇。排查结论：对端只读节点
 在读 `.data/blog.db` 时，若另一个进程正在写（`make migrate` / 后台保存），
 `sql_query` 会拿到空结果而不是报错，于是 peer 把 `0` 当成真实数据转发了出去。
 
@@ -371,7 +370,7 @@ peer 节点同时暴露**两套接口**，各司其职：
 A2A 规范允许扩展字段，这里加了一个 `agent_backed`：
 
 - `true`（lume-lan）：背后是会推理的 LLM agent，模糊问题能正常回答
-- `false`（lume-blog）：固定查询节点，认不出意图就回 `input-required`
+- `false`（只读节点）：认不出意图就回 `input-required`
 
 这个区分有实际意义：验证脚本对两类节点期待不同，之前用 skill 名字猜类型失败过
 （agent 节点的 skill 也叫 `fs__read_file`），改成节点自报才可靠。
@@ -727,8 +726,8 @@ key(node) = hmac_sha256(PEER_ROOT, "peer:" + node)
 等于没批（还会留一条 DENY 审计）。任务历史只记对话、不记决策，所以"谁批的"
 只能从审计里看。
 
-**数据从哪来**：任务与审计是**执行方**（blog 等）写的，看板只读文件。用
-`PEER_STATE_DIRS=../lume-blog/.data` 指定。这是"谁有权限谁采集"的延续 ——
+**数据从哪来**：任务与审计是**执行方**（对端节点）写的，看板只读文件。用
+`PEER_STATE_DIRS=../<peer>/.data` 指定。这是"谁有权限谁采集"的延续 ——
 容器既不该拿凭据也不该写别人的状态目录。
 
 **采集侧也要身份**：`peers_fetch.py` 支持 `PEER_ROOT`（按节点派生密钥）。

@@ -390,7 +390,6 @@ peer-registry:
 
 peer-hint:
 	@echo "▶ 各应用的 peer 节点由它自己启动:"
-	@echo "    cd ../lume-blog    && make peer-up   # :18321"
 	@echo "    cd ../lume-crm     && make peer-up   # :18102 (或 make docker-peer-up 用容器)"
 	@echo "    cd ../lume-scanner && make peer-up   # :18103 (或 make docker-peer-up 用容器)"
 	@echo "  然后: make peers-fetch"

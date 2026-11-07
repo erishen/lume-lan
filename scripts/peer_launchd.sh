@@ -24,7 +24,6 @@ AGENT_BIN="$LUME_ROOT/lume/agent-httpd/bin/agent-httpd"
 
 # 节点清单: 标签后缀 | 目录 | 节点名 | 端口 | 是否需要 agent | agent 端口
 NODES="
-blog:lume-blog:blog:18321:0:0
 crm:lume-crm:crm:18102:0:0
 scanner:lume-scanner:scanner:18103:1:18199
 lan:lume-lan:lan:18092:0:0

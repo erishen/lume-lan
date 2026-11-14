@@ -312,6 +312,9 @@ make dev              # stop + check + scan + router-fetch + esbuild watch + Lum
   them would only bury the real hits). The pre-commit hook still uses `--staged`,
   which is the right scope for a commit: it only judges what is about to go in.
 
+## Related Articles
+- [Multi-Source Aggregation and Local Data Sovereignty: A Self-Hosted Home Network Dashboard](https://erishen.cn/lume_lan-en/)
+
 ## License
 
 [MIT](LICENSE) © 2026 Erishen

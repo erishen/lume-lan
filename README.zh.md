@@ -250,3 +250,6 @@ make dev              # stop + check + scan + router-fetch + esbuild watch + Lum
   `arp -a` 的 ifscope 条目取网关；仍拿不到才回落 `10.0.0.1`。
 - Lume 无 exec 内置：所有系统调用（arp/ping/登录路由器）都在宿主脚本里做，
   Lume 侧只读 JSON 快照出 API。
+
+## 相关文章
+- [多源聚合与本地数据主权：一个自托管的家庭网络看板](https://erishen.cn/lume_lan/)

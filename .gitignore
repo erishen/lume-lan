@@ -90,3 +90,6 @@ tsc_check_tmp.json
 !vendor/lume-core/.vendor-stamp
 vendor/lume/bin/
 !vendor/.vendor-stamp
+
+# agent-httpd runtime skill sync (skills/router/), not source
+skills/

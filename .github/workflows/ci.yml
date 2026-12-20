@@ -55,5 +55,6 @@ jobs:
         run: make privacy
 
       - name: Frontend build
-        # make ui 的 ESBUILD 走 command -v esbuild，npm 装完已在 node_modules/.bin。
-        run: make ui
+        # npm 把 esbuild 装到 node_modules/.bin，但该目录不在 PATH 上，
+        # command -v esbuild 会落空并 fallback 到不存在的 ../lume 路径。显式传入。
+        run: make ui ESBUILD=./node_modules/.bin/esbuild

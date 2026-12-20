@@ -199,8 +199,15 @@ unblock:
 	@[ -n "$(TARGET)" ] || { echo "用法: make unblock TARGET=IP或MAC"; exit 1; }
 	@$(PY) scripts/mac_block.py remove $(TARGET) $(EXTRA)
 
-check: vendor
+check: check-paths vendor
 	@$(LUME) --check lan.lume
+
+# 本地工具路径守卫(CI 必跑): 静态检查 Makefile 里的兄弟仓路径写法,
+# 拦截"漏 work/ 段" / "指到无 bin 的内嵌子模块"这类写错但没人跑的 bug。
+# 不依赖二进制存在 —— CI 单仓检出没有兄弟 checkout, 照样能判写法对错。
+.PHONY: check-paths
+check-paths:
+	@$(PY) scripts/check_tool_paths.py
 
 # 单元测试(标准库 unittest, 无第三方依赖): ping 平台参数 / host IP 回退 / 流量历史身份键。
 test:

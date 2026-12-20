@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      # vendor_lume.sh 的 release 分支 pin，与 Dockerfile 的 ARG LUME_VERSION 对齐。
+      # 单仓检出没有 ../lume / ../lume-core，必须走 release，否则 check 拿不到二进制。
+      LUME_VERSION: v0.12.2
+      LUME_CORE_TAG: v0.12.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install esbuild
+        # package.json 只有 esbuild 一个 devDependency；仓库未跟踪 lockfile
+        # （全局 gitignore 忽略 package-lock.json），故用 npm install 而非 ci。
+        run: npm install --no-audit --no-fund
+
+      - name: Local tool path guard
+        # 静态检查 Makefile 里的兄弟仓路径写法。抓的是 2026-12-20 那类
+        # “路径写错但没 CI 跑、一直藏住”的 bug（漏 work/ 段 / 指到无 bin 的子模块）。
+        run: make check-paths
+
+      - name: Lume type-check (pinned release via vendor)
+        # vendor 脚本下载 framework 二进制 + 共享库，然后 --check lan.lume。
+        run: make check
+
+      - name: Peer scripts syntax check
+        # 用 vendor lume 兜底（CI 没有 ../lume 源码树），只做语法检查，不起服务。
+        run: make check-peer
+
+      - name: Unit tests
+        # 118 个标准库 unittest，无第三方依赖。
+        run: make test
+
+      - name: Privacy guard
+        # 公开仓：扫已跟踪 + 未跟踪文件里的真实局域网标识。
+        run: make privacy
+
+      - name: Frontend build
+        # make ui 的 ESBUILD 走 command -v esbuild，npm 装完已在 node_modules/.bin。
+        run: make ui

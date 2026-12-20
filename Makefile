@@ -229,7 +229,7 @@ peer-serve: check-peer
 # 后者是 10 月 23 日的旧版本, 与工作区源码不一致。之前踩过 —— 旧版常驻着,
 # 新版起来后两个实例争同一个端口和同一个 db 文件, 数据时而正常时而全 0。
 LUME_REPO_BIN ?= ../lume/bin/lume
-AGENT_HTTPD   ?= ../lume/agent-httpd/bin/agent-httpd
+AGENT_HTTPD   ?= ../agent-httpd/bin/agent-httpd
 AGENT_PORT    ?= 18099
 # 默认端口取 .env 的 PEER_PORT(本机 18096, 避开 18092 上的历史残留进程);
 # 没写 .env 时回落 18092(原始默认)。可 make peer-up PEER_PORT_RUN=xxxx 覆盖。
@@ -258,7 +258,7 @@ peer-serve-agent: check-peer
 	@if [ ! -x "$(LUME_REPO_BIN)" ]; then \
 	  echo "✗ 找不到 $(LUME_REPO_BIN) —— 先 cd ../lume && make" >&2; exit 1; fi
 	@if [ ! -x "$(AGENT_HTTPD)" ]; then \
-	  echo "✗ 找不到 $(AGENT_HTTPD) —— 先 cd ../lume/agent-httpd && make" >&2; exit 1; fi
+	  echo "✗ 找不到 $(AGENT_HTTPD) —— 先 cd ../agent-httpd && make" >&2; exit 1; fi
 	@# agent 只绑 loopback: 它没有自带的鉴权, 暴露到网卡上是事故。
 	@# peer_node 才是对外端点(有签名校验)。
 	@echo "▶ agent-httpd :$(AGENT_PORT) (loopback)"

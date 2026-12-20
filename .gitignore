@@ -14,6 +14,13 @@ logs/
 node_modules
 node_modules/
 
+# ---- Python 缓存（编译产物，勿入隐私扫描）----
+# 测试用 python -m unittest 会生成 __pycache__/*.pyc。此前只靠本机全局
+# gitignore 挡住，CI 干净检出没有该全局规则 → pyc 被当成未跟踪文件扫，
+# 测试样本里的网段字符串编译进 pyc 常量表后触发隐私守卫误报。仓库自包含。
+__pycache__/
+*.py[cod]
+
 # ---- Docker 宿主预下载的 Lume 全静态二进制 ----
 # vendor/ 放多架构 tarball+sha（大文件不入库，make docker-fetch 重新生成）。
 # 保留 .gitkeep 让目录进仓（Dockerfile 的 COPY vendor/ 需要目录存在）。
